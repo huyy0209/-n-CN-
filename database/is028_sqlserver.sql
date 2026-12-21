@@ -36,7 +36,7 @@ CREATE TABLE [NGUOIDUNG] ([MaND] int identity(1,1) not null primary key, [HoTen]
 CREATE UNIQUE INDEX [nguoidung_tendangnhap_unique] ON [NGUOIDUNG] ([TenDangNhap]) WHERE [TenDangNhap] IS NOT NULL;
 
 -- KYDANHGIA
-CREATE TABLE [KYDANHGIA] ([MaKy] int identity(1,1) not null primary key, [TenKy] nvarchar(200) not null, [LoaiKy] nvarchar(10) not null, [NgayBatDau] date not null, [NgayKetThuc] date not null, [HanNop] date not null, [TrangThaiKy] nvarchar(20) not null CONSTRAINT [kydanhgia_trangthaiky_default] DEFAULT 'NHAP', [NgayChot] date not null, [MaBo] int not null, CONSTRAINT [kydanhgia_mabo_foreign] FOREIGN KEY ([MaBo]) REFERENCES [BOCHISO] ([MaBo]), check (LoaiKy IN ('QUY', 'NAM')), check (TrangThaiKy IN ('NHAP', 'DANG_MO', 'DA_CHOT')), check (NgayBatDau < NgayKetThuc AND NgayKetThuc <= HanNop));
+CREATE TABLE [KYDANHGIA] ([MaKy] int identity(1,1) not null primary key, [TenKy] nvarchar(200) not null, [LoaiKy] nvarchar(10) not null, [NgayBatDau] date not null, [NgayKetThuc] date not null, [HanNop] date not null, [TrangThaiKy] nvarchar(20) not null CONSTRAINT [kydanhgia_trangthaiky_default] DEFAULT 'NHAP', [NgayChot] date not null, [MaBo] int not null, CONSTRAINT [kydanhgia_mabo_foreign] FOREIGN KEY ([MaBo]) REFERENCES [BOCHISO] ([MaBo]), check (LoaiKy IN ('QUY', 'NAM')), check (TrangThaiKy IN ('NHAP', 'DANG_MO', 'DA_CHOT')), check (NgayBatDau < NgayKetThuc AND NgayKetThuc <= HanNop AND HanNop <= NgayChot));
 
 -- HOSODANHGIA
 CREATE TABLE [HOSODANHGIA] ([MaHS] int identity(1,1) not null primary key, [HanGiaHan] date, [MaKy] int not null, [MaDV] int not null, CONSTRAINT [hosodanhgia_maky_foreign] FOREIGN KEY ([MaKy]) REFERENCES [KYDANHGIA] ([MaKy]), CONSTRAINT [hosodanhgia_madv_foreign] FOREIGN KEY ([MaDV]) REFERENCES [DONVI] ([MaDV]));

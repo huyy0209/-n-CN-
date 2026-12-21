@@ -1,4 +1,4 @@
-// Lược đồ 19 bảng theo Bảng 3.6 của báo cáo (sau chuẩn hóa), kèm ràng buộc RB01-RB10 ở mức CSDL.
+// Lược đồ 19 bảng theo Bảng 3.6 của báo cáo (sau chuẩn hóa), kèm ràng buộc RB01-RB07, RB10 ở mức CSDL (RB08, RB09 kiểm tra ở services/bochiso.js khi ban hành bộ).
 // Các ràng buộc liên quan hệ (RB11-RB20) được kiểm tra ở tầng dịch vụ.
 const C = require('./lib/consts');
 
@@ -112,7 +112,7 @@ dn('KYDANHGIA', (t) => {
     t.integer('MaBo').unsigned().notNullable().references('MaBo').inTable('BOCHISO');
     t.check(`LoaiKy IN (${trong(C.TAN_SUAT)})`); // RB01
     t.check(`TrangThaiKy IN (${trong(Object.values(C.TT_KY))})`); // RB03
-    t.check('NgayBatDau < NgayKetThuc AND NgayKetThuc <= HanNop'); // RB04 (HanNop <= NgayChot kiểm tra ở dịch vụ vì NgayChot ghi lại khi chốt)
+    t.check('NgayBatDau < NgayKetThuc AND NgayKetThuc <= HanNop AND HanNop <= NgayChot'); // RB04 (chốt chỉ được làm sau hạn nên ngày chốt thực tế ghi lại vẫn >= HanNop)
 });
 dn('HOSODANHGIA', (t) => {
     t.increments('MaHS');

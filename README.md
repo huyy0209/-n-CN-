@@ -59,7 +59,7 @@ Muốn chạy một cổng duy nhất: `npm run build` trong `client`, sau đó 
 
 | Lệnh (trong `server`) | Tác dụng |
 |---|---|
-| `npm test` | Chạy 22 test logic tính điểm và luồng nghiệp vụ |
+| `npm test` | Chạy 23 test logic tính điểm và luồng nghiệp vụ |
 | `npm run db:reset` | Xóa hết bảng, tạo lại và nạp dữ liệu mẫu |
 | `npm run db:sql` | Xuất script T-SQL tạo bảng ra `database/is028_sqlserver.sql` |
 
