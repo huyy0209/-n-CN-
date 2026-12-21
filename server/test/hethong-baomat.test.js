@@ -202,28 +202,28 @@ test('ma trận phân quyền: vai trò đúng vẫn truy cập được (không
 
 // ===================== 5. IDOR giữa hai đơn vị =====================
 test('IDOR: đầu mối đơn vị A không đọc/sửa/gửi/tải dữ liệu của đơn vị B', async () => {
-  const giaoB = await db('GIAODONVI').where({ MaKy: s.kyQ4, MaDV: s.dv.xb }).first();
+  const giaoB = await db('HOSODANHGIA').where({ MaKy: s.kyQ4, MaDV: s.dv.xb }).first();
   assert.ok(giaoB, 'cần lượt giao của Xã B ở kỳ quý 4');
-  const bcB = await db('BAOCAOSOLIEU').where({ MaGiao: giaoB.MaGiao }).first();
+  const bcB = await db('BAOCAOSOLIEU').where({ MaHS: giaoB.MaHS }).first();
   assert.ok(bcB, 'cần báo cáo nháp của Xã B');
   const mcB = await db('MINHCHUNG').where({ MaBC: bcB.MaBC }).first();
   assert.ok(mcB, 'cần minh chứng của Xã B');
   const loai = await db('LOAIMINHCHUNG').first();
 
   // Đối chứng: Xã B tự truy cập được dữ liệu của mình
-  assert.equal((await goi('GET', `/api/baocao/giao/${giaoB.MaGiao}`, { token: tok.dm_xb })).status, 200);
+  assert.equal((await goi('GET', `/api/baocao/giao/${giaoB.MaHS}`, { token: tok.dm_xb })).status, 200);
   assert.equal((await goi('GET', `/api/baocao/${bcB.MaBC}`, { token: tok.dm_xb })).status, 200);
-  assert.equal((await goi('GET', `/api/ketqua/giao/${giaoB.MaGiao}`, { token: tok.dm_xb })).status, 200);
+  assert.equal((await goi('GET', `/api/ketqua/giao/${giaoB.MaHS}`, { token: tok.dm_xb })).status, 200);
   const taiCuaMinh = await goi('GET', `/api/minhchung/${mcB.MaMC}/tai`, { token: tok.dm_xb });
   assert.equal(taiCuaMinh.status, 200);
 
   // Phường A (đơn vị khác) bị chặn ở mọi thao tác
   const tanCong = [
-    ['GET', `/api/baocao/giao/${giaoB.MaGiao}`],
+    ['GET', `/api/baocao/giao/${giaoB.MaHS}`],
     ['GET', `/api/baocao/${bcB.MaBC}`],
-    ['GET', `/api/ketqua/giao/${giaoB.MaGiao}`],
+    ['GET', `/api/ketqua/giao/${giaoB.MaHS}`],
     ['GET', `/api/minhchung/${mcB.MaMC}/tai`],
-    ['PUT', `/api/baocao/giao/${giaoB.MaGiao}/chiso/${s.CS.CS08}`, { GiaTri: 50 }],
+    ['PUT', `/api/baocao/giao/${giaoB.MaHS}/chiso/${s.CS.CS08}`, { GiaTri: 50 }],
     ['POST', `/api/baocao/${bcB.MaBC}/gui`],
     ['POST', `/api/minhchung/${mcB.MaMC}/thaythe`],
   ];
@@ -244,8 +244,8 @@ test('IDOR: đầu mối đơn vị A không đọc/sửa/gửi/tải dữ liệ
 });
 
 test('chuyên viên không được thẩm định báo cáo của đơn vị mình (BR18)', async () => {
-  const giaoSkhcn = await db('GIAODONVI').where({ MaKy: s.kyQ3, MaDV: s.dv.skhcn }).first();
-  const bcSkhcn = await db('BAOCAOSOLIEU').where({ MaGiao: giaoSkhcn.MaGiao }).first();
+  const giaoSkhcn = await db('HOSODANHGIA').where({ MaKy: s.kyQ3, MaDV: s.dv.skhcn }).first();
+  const bcSkhcn = await db('BAOCAOSOLIEU').where({ MaHS: giaoSkhcn.MaHS }).first();
   // td_skhcn thuộc Sở KH&CN: kết luận báo cáo của chính Sở KH&CN phải bị chặn
   const cungDonVi = await goi('POST', `/api/thamdinh/${bcSkhcn.MaBC}/ketluan`, {
     token: tok.td_skhcn,

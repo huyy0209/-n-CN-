@@ -105,8 +105,8 @@ test('xếp hạng đồng điểm và biên các mức độ', () => {
 });
 
 test('giá trị nhập rỗng lưu thành null, không thể gửi và không tạo điểm', async () => {
-  const giao = await db('GIAODONVI').where({ MaKy: s.kyQ4, MaDV: s.dv.xb }).first();
-  const { MaBC } = await bcSv.luuNhap(db, giao.MaGiao, s.CS.CS11, '', s.nd.dm_xb);
+  const giao = await db('HOSODANHGIA').where({ MaKy: s.kyQ4, MaDV: s.dv.xb }).first();
+  const { MaBC } = await bcSv.luuNhap(db, giao.MaHS, s.CS.CS11, '', s.nd.dm_xb);
   const bc = await db('BAOCAOSOLIEU').where({ MaBC }).first();
   assert.equal(bc.GiaTri, null);
   await assert.rejects(() => bcSv.guiBaoCao(db, MaBC, s.nd.dm_xb), (e) => {
@@ -114,12 +114,12 @@ test('giá trị nhập rỗng lưu thành null, không thể gửi và không t
     assert.ok(e.chiTiet.some((x) => /Chưa nhập giá trị/.test(x)));
     return true;
   });
-  const { MaBC: maBCAm } = await bcSv.luuNhap(db, giao.MaGiao, s.CS.CS12, -1, s.nd.dm_xb);
+  const { MaBC: maBCAm } = await bcSv.luuNhap(db, giao.MaHS, s.CS.CS12, -1, s.nd.dm_xb);
   await assert.rejects(() => bcSv.guiBaoCao(db, maBCAm, s.nd.dm_xb), (e) => {
     assert.ok(e.chiTiet.some((x) => /ngoài miền hợp lệ/.test(x)));
     return true;
   });
-  const chiTiet = await kySv.chiTietDiem(db, giao.MaGiao);
+  const chiTiet = await kySv.chiTietDiem(db, giao.MaHS);
   assert.equal(chiTiet.ChiSo.find((c) => c.MaChiSo === s.CS.CS11).Diem, 0);
 });
 
@@ -128,7 +128,7 @@ test('kết quả năm 2025 khớp 81,76 điểm của Xã B và Phụ lục B',
   const xb = KetQua.find((k) => k.MaDV === s.dv.xb);
   assert.deepEqual([xb.TongDiem, xb.TenMucDo], [81.76, 'Tốt']);
   assert.ok(KetQua.every((k) => Number.isInteger(k.HangTheoLoai) && Number.isInteger(k.HangChung)));
-  const ct = await kySv.chiTietDiem(db, xb.MaGiao);
+  const ct = await kySv.chiTietDiem(db, xb.MaHS);
   assert.equal(ct.TongTrongSo, 85);
   assert.equal(ct.ChiSo.find((c) => c.KyHieu === 'CS04').Diem, 10.5);
   assert.ok(Math.abs(ct.ChiSo.find((c) => c.KyHieu === 'CS05').Diem - 9.2) < 1e-10);
@@ -151,8 +151,8 @@ test('thống kê chốt trước hạn, chốt điểm chưa Đạt bằng 0 v�
   assert.equal(kq.KetQua.find((x) => x.MaDV === s.dv.skhcn).TongDiem, 99.17);
   assert.equal(kq.KetQua.find((x) => x.MaDV === s.dv.dkc).TongDiem, 12.5);
 
-  const dkc = await db('GIAODONVI').where({ MaKy: s.kyQ3, MaDV: s.dv.dkc }).first();
-  const chiTiet = await kySv.chiTietDiem(db, dkc.MaGiao);
+  const dkc = await db('HOSODANHGIA').where({ MaKy: s.kyQ3, MaDV: s.dv.dkc }).first();
+  const chiTiet = await kySv.chiTietDiem(db, dkc.MaHS);
   assert.deepEqual(
     chiTiet.ChiSo.filter((c) => ['CS10', 'CS11', 'CS12'].includes(c.KyHieu)).map((c) => [c.KyHieu, c.TrangThaiBC, c.Diem]),
     [['CS10', 'CHO_THAM_DINH', 0], ['CS11', null, 0], ['CS12', null, 0]],
@@ -160,7 +160,7 @@ test('thống kê chốt trước hạn, chốt điểm chưa Đạt bằng 0 v�
 
   await tuChoi(() => kySv.chotKy(db, s.kyQ3, s.nd.chutri, luc), /Chưa chốt được kỳ/);
   assert.equal(Number((await db('KETQUADANHGIA').count({ n: '*' }).first()).n), soBanGhiTruoc + 6);
-  await tuChoi(() => bcSv.luuNhap(db, dkc.MaGiao, s.CS.CS08, 50, s.nd.dm_dkc), /đã chốt/);
+  await tuChoi(() => bcSv.luuNhap(db, dkc.MaHS, s.CS.CS08, 50, s.nd.dm_dkc), /đã chốt/);
 });
 
 test('so sánh kỳ liền trước cùng loại, hạng và đơn vị không có kỳ trước', async () => {

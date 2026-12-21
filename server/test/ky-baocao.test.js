@@ -37,7 +37,7 @@ async function freshOpenKy(name, unit, start='2040-01-01') {
   const maKy = await ky.taoKy(db, dataKy(name, start));
   await ky.giaoDonVi(db, maKy, [unit], s.nd.chutri);
   await ky.moKy(db, maKy, s.nd.chutri, vn(`${start.slice(0,4)}-01-01T09:00:00`));
-  return { maKy, giao: await db('GIAODONVI').where({ MaKy:maKy, MaDV:unit }).first() };
+  return { maKy, giao: await db('HOSODANHGIA').where({ MaKy:maKy, MaDV:unit }).first() };
 }
 async function jsonReq(url, token, method='GET', body) {
   const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -51,42 +51,42 @@ test('giao lặp không tạo dòng trùng; bỏ giao chỉ hợp lệ ở Nháp
   const maKy = await ky.taoKy(db, dataKy('Kỳ kiểm tra giao'));
   assert.equal(await ky.giaoDonVi(db, maKy, [s.dv.pa, s.dv.pa], s.nd.chutri), 1);
   assert.equal(await ky.giaoDonVi(db, maKy, [s.dv.pa], s.nd.chutri), 0);
-  const g = await db('GIAODONVI').where({ MaKy: maKy }).first();
-  await ky.boGiao(db, g.MaGiao);
-  assert.equal(await db('GIAODONVI').where({ MaKy: maKy }).count({ n: '*' }).first().then(x => Number(x.n)), 0);
+  const g = await db('HOSODANHGIA').where({ MaKy: maKy }).first();
+  await ky.boGiao(db, g.MaHS);
+  assert.equal(await db('HOSODANHGIA').where({ MaKy: maKy }).count({ n: '*' }).first().then(x => Number(x.n)), 0);
   await ky.giaoDonVi(db, maKy, [s.dv.pa], s.nd.chutri);
   await ky.moKy(db, maKy, s.nd.chutri, vn('2028-01-01T09:00:00'));
-  const gMo = await db('GIAODONVI').where({ MaKy: maKy }).first();
-  await reject(() => ky.boGiao(db, gMo.MaGiao), /Chỉ bỏ được lượt giao/);
+  const gMo = await db('HOSODANHGIA').where({ MaKy: maKy }).first();
+  await reject(() => ky.boGiao(db, gMo.MaHS), /Chỉ bỏ được lượt giao/);
 });
 
 test('giao chứa đơn vị không tồn tại rollback toàn bộ lượt hợp lệ đi trước (UC 2.2)', async () => {
   const maKy = await ky.taoKy(db, dataKy('Kỳ giao lỗi', '2029-01-01'));
   await reject(() => ky.giaoDonVi(db, maKy, [s.dv.pa, 999999], s.nd.chutri), /không tồn tại/);
-  assert.equal(await db('GIAODONVI').where({ MaKy: maKy }).count({ n: '*' }).first().then(x => Number(x.n)), 0);
+  assert.equal(await db('HOSODANHGIA').where({ MaKy: maKy }).count({ n: '*' }).first().then(x => Number(x.n)), 0);
 });
 
 test('ngoài miền vẫn lưu nháp rồi bị chặn gửi; sửa báo cáo sau gửi bị từ chối (BR21, BR06, RB19)', async () => {
-  const g = await db('GIAODONVI').where({ MaKy: s.kyQ4, MaDV: s.dv.pa }).first();
-  const { MaBC, CanhBao } = await bc.luuNhap(db, g.MaGiao, s.CS.CS11, 101, s.nd.dm_pa);
+  const g = await db('HOSODANHGIA').where({ MaKy: s.kyQ4, MaDV: s.dv.pa }).first();
+  const { MaBC, CanhBao } = await bc.luuNhap(db, g.MaHS, s.CS.CS11, 101, s.nd.dm_pa);
   assert.match(CanhBao, /ngoài miền/);
   await reject(() => bc.guiBaoCao(db, MaBC, s.nd.dm_pa), /chưa đủ điều kiện gửi/);
-  await bc.luuNhap(db, g.MaGiao, s.CS.CS11, 80, s.nd.dm_pa);
+  await bc.luuNhap(db, g.MaHS, s.CS.CS11, 80, s.nd.dm_pa);
   const loai = await db('LOAIMINHCHUNG').first();
   await bc.themMinhChung(db, MaBC, { TenTep: 'hop-le.pdf', DuongDan: 'hop-le.pdf', DungLuong: 1 }, loai.MaLoaiMC, s.nd.dm_pa);
   await bc.guiBaoCao(db, MaBC, s.nd.dm_pa, vn('2026-11-20T10:00:00'));
-  await reject(() => bc.luuNhap(db, g.MaGiao, s.CS.CS11, 81, s.nd.dm_pa), /không sửa được/);
+  await reject(() => bc.luuNhap(db, g.MaHS, s.CS.CS11, 81, s.nd.dm_pa), /không sửa được/);
 });
 
 test('Chưa đạt cần nhận xét khác khoảng trắng; trả về bổ sung, đầu mối gửi lại rồi lưu đủ hai vòng lịch sử (RB07, BR09)', async () => {
-  const g = await db('GIAODONVI').where({ MaKy: s.kyQ4, MaDV: s.dv.syt }).first();
-  const { MaBC } = await bc.luuNhap(db, g.MaGiao, s.CS.CS12, 80, s.nd.dm_syt);
+  const g = await db('HOSODANHGIA').where({ MaKy: s.kyQ4, MaDV: s.dv.syt }).first();
+  const { MaBC } = await bc.luuNhap(db, g.MaHS, s.CS.CS12, 80, s.nd.dm_syt);
   const loai = await db('LOAIMINHCHUNG').first();
   await bc.themMinhChung(db, MaBC, { TenTep: 'a.pdf', DuongDan: 'a.pdf', DungLuong: 4 }, loai.MaLoaiMC, s.nd.dm_syt);
   await bc.guiBaoCao(db, MaBC, s.nd.dm_syt, vn('2026-11-21T10:00:00'));
   await reject(() => bc.ketLuan(db, MaBC, 'CHUA_DAT', '  \n ', s.nd.td_skhcn), /bắt buộc có nhận xét/);
   await bc.ketLuan(db, MaBC, 'CHUA_DAT', 'Cần bổ sung tài liệu.', s.nd.td_skhcn);
-  await bc.luuNhap(db, g.MaGiao, s.CS.CS12, 81, s.nd.dm_syt);
+  await bc.luuNhap(db, g.MaHS, s.CS.CS12, 81, s.nd.dm_syt);
   await bc.guiBaoCao(db, MaBC, s.nd.dm_syt, vn('2026-11-22T10:00:00'));
   await bc.ketLuan(db, MaBC, 'DAT', '', s.nd.td_skhcn);
   const detail = await bc.chiTietBaoCao(db, MaBC);
@@ -95,12 +95,12 @@ test('Chưa đạt cần nhận xét khác khoảng trắng; trả về bổ sun
 });
 
 test('BR07 phân biệt sát ranh cuối ngày với nộp trễ theo lần gửi đầu; giao bổ sung sau mở không trùng', async () => {
-  const g = await db('GIAODONVI').where({ MaKy: s.kyQ4, MaDV: s.dv.dkc }).first();
-  const { MaBC } = await bc.luuNhap(db, g.MaGiao, s.CS.CS12, 60, s.nd.dm_dkc);
+  const g = await db('HOSODANHGIA').where({ MaKy: s.kyQ4, MaDV: s.dv.dkc }).first();
+  const { MaBC } = await bc.luuNhap(db, g.MaHS, s.CS.CS12, 60, s.nd.dm_dkc);
   const loai = await db('LOAIMINHCHUNG').first();
   await bc.themMinhChung(db, MaBC, { TenTep: 'b.pdf', DuongDan: 'b.pdf', DungLuong: 2 }, loai.MaLoaiMC, s.nd.dm_dkc);
   await bc.guiBaoCao(db, MaBC, s.nd.dm_dkc, vn('2027-01-10T23:59:59'));
-  const td = (await ky.tienDo(db, s.kyQ4, vn('2027-01-11T00:00:01'))).find(x => x.MaGiao === g.MaGiao);
+  const td = (await ky.tienDo(db, s.kyQ4, vn('2027-01-11T00:00:01'))).find(x => x.MaHS === g.MaHS);
   assert.equal(td.GuiTre, 0);
   assert.equal(await ky.giaoDonVi(db, s.kyQ4, [s.dv.xb], s.nd.chutri, vn('2026-11-23T09:00:00')), 0);
 });
@@ -139,29 +139,29 @@ test('HTTP: tạo/sửa/xóa kỳ Nháp, RB04 cho mọi cặp mốc và chặn s
 test('gia hạn: trước hạn hiện hành, bằng ngày chốt, vượt chốt, nối tiếp nhiều lần và sau lần gửi đầu (BR16, BR22, RB18)', async () => {
   const { giao: deadline } = await freshOpenKy('Kỳ gia hạn chốt', s.dv.dkc);
   const now = vn('2040-12-01T09:00:00');
-  await reject(() => ky.giaHan(db, deadline.MaGiao, '2040-12-31', s.nd.chutri, now), /phải sau hạn hiện hành/);
-  await reject(() => ky.giaHan(db, deadline.MaGiao, '2041-02-01', s.nd.chutri, now), /không được vượt ngày chốt/);
-  await ky.giaHan(db, deadline.MaGiao, '2041-01-31', s.nd.chutri, now); // đúng ngày chốt được chấp nhận
+  await reject(() => ky.giaHan(db, deadline.MaHS, '2040-12-31', s.nd.chutri, now), /phải sau hạn hiện hành/);
+  await reject(() => ky.giaHan(db, deadline.MaHS, '2041-02-01', s.nd.chutri, now), /không được vượt ngày chốt/);
+  await ky.giaHan(db, deadline.MaHS, '2041-01-31', s.nd.chutri, now); // đúng ngày chốt được chấp nhận
   const { giao: second } = await freshOpenKy('Kỳ gia hạn nhiều lần', s.dv.syt, '2042-01-01');
-  await ky.giaHan(db, second.MaGiao, '2043-01-15', s.nd.chutri, vn('2042-12-01T09:00:00'));
-  await ky.giaHan(db, second.MaGiao, '2043-01-20', s.nd.chutri, vn('2043-01-15T23:59:00'));
-  const { MaBC } = await bc.luuNhap(db, second.MaGiao, s.CS.CS01, 1, s.nd.dm_syt);
+  await ky.giaHan(db, second.MaHS, '2043-01-15', s.nd.chutri, vn('2042-12-01T09:00:00'));
+  await ky.giaHan(db, second.MaHS, '2043-01-20', s.nd.chutri, vn('2043-01-15T23:59:00'));
+  const { MaBC } = await bc.luuNhap(db, second.MaHS, s.CS.CS01, 1, s.nd.dm_syt);
   const loai = await db('LOAIMINHCHUNG').first();
   await bc.themMinhChung(db, MaBC, { TenTep:'extension.pdf', DuongDan:'extension.pdf', DungLuong:1 }, loai.MaLoaiMC, s.nd.dm_syt);
   await bc.guiBaoCao(db, MaBC, s.nd.dm_syt, vn('2043-01-16T09:00:00'));
-  await ky.giaHan(db, second.MaGiao, '2043-01-25', s.nd.chutri, vn('2043-01-20T09:00:00'));
-  assert.equal((await db('GIAODONVI').where({ MaGiao:second.MaGiao }).first()).HanGiaHan, '2043-01-25');
+  await ky.giaHan(db, second.MaHS, '2043-01-25', s.nd.chutri, vn('2043-01-20T09:00:00'));
+  assert.equal((await db('HOSODANHGIA').where({ MaHS:second.MaHS }).first()).HanGiaHan, '2043-01-25');
 });
 
 test('BR19 chặn sửa lượt giao khác đơn vị; RB11 chặn chỉ số không áp dụng (BR19, RB11)', async () => {
-  const own = await db('GIAODONVI').where({ MaKy:s.kyQ4, MaDV:s.dv.pa }).first();
-  await reject(() => bc.luuNhap(db, own.MaGiao, s.CS.CS12, 50, s.nd.dm_xb), /đơn vị mình/);
-  await reject(() => bc.luuNhap(db, own.MaGiao, s.CS.CS13, 50, s.nd.dm_pa), /không áp dụng/); // CS13 chỉ cho xã
+  const own = await db('HOSODANHGIA').where({ MaKy:s.kyQ4, MaDV:s.dv.pa }).first();
+  await reject(() => bc.luuNhap(db, own.MaHS, s.CS.CS12, 50, s.nd.dm_xb), /đơn vị mình/);
+  await reject(() => bc.luuNhap(db, own.MaHS, s.CS.CS13, 50, s.nd.dm_pa), /không áp dụng/); // CS13 chỉ cho xã
 });
 
 test('minh chứng bắt buộc khi gửi; thay thế giữ lịch sử và không thay được sau khi đã gửi (BR05, RB16)', async () => {
   const { giao:g } = await freshOpenKy('Kỳ minh chứng', s.dv.dkc, '2044-01-01');
-  const { MaBC } = await bc.luuNhap(db, g.MaGiao, s.CS.CS01, 1, s.nd.dm_dkc);
+  const { MaBC } = await bc.luuNhap(db, g.MaHS, s.CS.CS01, 1, s.nd.dm_dkc);
   await reject(() => bc.guiBaoCao(db, MaBC, s.nd.dm_dkc), /chưa đủ điều kiện gửi/);
   const loai = await db('LOAIMINHCHUNG').first();
   const first = await bc.themMinhChung(db, MaBC, { TenTep:'old.pdf', DuongDan:'old.pdf', DungLuong:1 }, loai.MaLoaiMC, s.nd.dm_dkc);
@@ -176,7 +176,7 @@ test('minh chứng bắt buộc khi gửi; thay thế giữ lịch sử và khô
 
 test('HTTP multipart: từ chối phần mở rộng sai và vượt giới hạn 10 MB', async () => {
   const { giao:g } = await freshOpenKy('Kỳ tải minh chứng', s.dv.xb, '2045-01-01');
-  const { MaBC } = await bc.luuNhap(db, g.MaGiao, s.CS.CS01, 1, s.nd.dm_xb);
+  const { MaBC } = await bc.luuNhap(db, g.MaHS, s.CS.CS01, 1, s.nd.dm_xb);
   const { server, base: url } = await startApi();
   try {
     const token = taoToken(s.nd.dm_xb);
