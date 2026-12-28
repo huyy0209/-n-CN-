@@ -43,26 +43,35 @@ function HopChiSo({ maHS, chiSo, kyMo, loaiMC, onDong, onDoi }) {
   const trangThai = bc ? bc.TrangThaiBC : null;
   const suaDuoc = kyMo && (!trangThai || trangThai === 'NHAP' || trangThai === 'CAN_BO_SUNG');
 
-  // Lưu nháp, trả về mã báo cáo (tạo mới nếu chưa có)
-  const luu = async () => {
+  // Ghi nháp lên máy chủ, trả về mã báo cáo (tạo mới nếu chưa có)
+  const ghiNhap = async () => {
     const kq = await api(`/baocao/giao/${maHS}/chiso/${chiSo.MaChiSo}`, { method: 'PUT', body: { GiaTri: giaTri } });
     setCanhBao(kq.CanhBao);
-    setMaBC(kq.MaBC);
-    onDoi();
     return kq.MaBC;
+  };
+  const luu = async () => {
+    const ma = await ghiNhap();
+    setMaBC(ma);
+    onDoi();
+    return ma;
   };
   const taiLen = (e) => {
     const tep = e.target.files[0];
     e.target.value = '';
     if (!tep) return;
     tt.chay(async () => {
-      const ma = maBC || (await luu()); // cần có báo cáo nháp trước khi đính kèm
-      const form = new FormData();
-      form.append('MaLoaiMC', maLoaiMC);
-      form.append('tep', tep);
-      await api(`/baocao/${ma}/minhchung`, { method: 'POST', form });
-      await t.taiLai();
-      onDoi();
+      const ma = maBC || (await ghiNhap()); // cần có báo cáo nháp trước khi đính kèm
+      try {
+        const form = new FormData();
+        form.append('MaLoaiMC', maLoaiMC);
+        form.append('tep', tep);
+        await api(`/baocao/${ma}/minhchung`, { method: 'POST', form });
+        if (maBC) await t.taiLai();
+      } finally {
+        // Nháp vừa tạo: chỉ đổi maBC sau khi tải tệp xong, để lần nạp lại theo mã mới thấy được tệp
+        if (!maBC) setMaBC(ma);
+        onDoi();
+      }
     });
   };
   const gui = () => tt.chay(async () => { const ma = await luu(); await api(`/baocao/${ma}/gui`, { method: 'POST' }); onDoi(); onDong(); });
