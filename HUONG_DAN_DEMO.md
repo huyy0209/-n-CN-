@@ -63,9 +63,9 @@ Câu nói gợi ý: "Muốn đổi công thức thì sao chép thành bộ mới
 | 3.3 | Mở **Kỳ quý 4 năm 2026** | Chỉ có 4 chỉ số tần suất quý: CS08, CS10, CS11, CS12. CS08 đang Nháp | BR04, RB11 |
 | 3.4 | Dòng CS11 → **Nhập** → gõ 150 → **Lưu nháp** | Lưu được, kèm cảnh báo vàng: giá trị ngoài miền hợp lệ | BR21 |
 | 3.5 | Bấm **Gửi thẩm định** | Bị chặn với hai lỗi: giá trị ngoài miền; thiếu minh chứng bắt buộc (RB16) | BR06, RB16 |
-| 3.6 | Sửa thành 64 → chọn loại minh chứng → **Tải tệp lên** → chọn tệp PDF thứ nhất | Tệp hiện trong bảng, trạng thái Còn hiệu lực | UC 3.2, BR05 |
+| 3.6 | Sửa thành 72 → chọn loại minh chứng → **Tải tệp lên** → chọn tệp PDF thứ nhất | Tệp hiện trong bảng, trạng thái Còn hiệu lực | UC 3.2, BR05 |
 | 3.7 | **Gửi thẩm định** | Hộp thoại đóng, CS11 chuyển **Chờ thẩm định** | UC 3.3, BR08 |
-| 3.8 | Mở lại CS11 (nút giờ là **Xem**) | Ô giá trị bị khóa, không còn nút lưu hay gửi | Bảng 3.15: đang chờ thẩm định thì giữ nguyên bản đã gửi |
+| 3.8 | Mở lại CS11 (nút giờ là **Xem**) | Ô giá trị bị khóa, không còn nút lưu hay gửi | Bảng 3.15 (bản báo cáo rút gọn: Bảng 3.14): đang chờ thẩm định thì giữ nguyên bản đã gửi |
 
 ## 4. Thẩm định — `td_syt` rồi `td_skhcn`
 
@@ -75,7 +75,7 @@ Câu nói gợi ý: "Muốn đổi công thức thì sao chép thành bộ mới
 |---|---|---|---|
 | 4.1 | Cửa sổ thường: đăng xuất, đăng nhập `td_syt` → **Chờ thẩm định** | Danh sách **không có** báo cáo nào của Sở Y tế | BR18 khi lọc danh sách |
 | 4.2 | Đăng xuất, đăng nhập `td_skhcn` → **Chờ thẩm định** | Thấy thêm 2 báo cáo của Sở Y tế (CS11, CS12 kỳ quý 3) mà `td_syt` không thấy | BR18, BR09 (tự chọn, không phân công) |
-| 4.3 | Dòng UBND Xã B – CS11 – Kỳ quý 4 → **Thẩm định** | Trang chi tiết: số liệu 64%, chỉ tiêu 80, tệp minh chứng bấm tải về được | UC 4.2 |
+| 4.3 | Dòng UBND Xã B – CS11 – Kỳ quý 4 → **Thẩm định** | Trang chi tiết: số liệu 72%, chỉ tiêu 80, tệp minh chứng bấm tải về được | UC 4.2 |
 | 4.4 | Bấm **Chưa đạt, yêu cầu bổ sung** khi chưa gõ nhận xét | Bị chặn: Chưa đạt bắt buộc có nhận xét | RB07 |
 | 4.5 | Gõ nhận xét "Thiếu bảng thống kê hồ sơ tháng 12" → bấm lại | Về danh sách chờ, báo cáo đã rời danh sách | UC 4.3 |
 
@@ -88,7 +88,7 @@ Câu nói gợi ý: "Muốn đổi công thức thì sao chép thành bộ mới
 | 5.1 | Cửa sổ ẩn danh (`dm_xb`): tải lại trang → **Thông báo** | Thông báo "chỉ số CS11 cần bổ sung. Nhận xét: …" | BR15 |
 | 5.2 | Kỳ quý 4 → CS11 → **Nhập** | Trạng thái **Cần bổ sung**, khung vàng hiện nhận xét của chuyên viên, có bảng Lịch sử thẩm định vòng 1 | UC 3.4 |
 | 5.3 | Tệp cũ → **Đánh dấu thay thế** | Tệp chuyển **Đã thay thế**, vẫn nằm trong bảng và vẫn tải về được | BR05 |
-| 5.4 | Tải tệp PDF thứ hai lên, sửa giá trị thành 66 → **Gửi lại** | CS11 về **Chờ thẩm định** | UC 3.4 |
+| 5.4 | Tải tệp PDF thứ hai lên, sửa giá trị thành 74 → **Gửi lại** | CS11 về **Chờ thẩm định** | UC 3.4 |
 | 5.5 | Cửa sổ thường (`td_skhcn`): **Làm mới** danh sách chờ | Dòng CS11 ghi "Gửi lại (vòng 2)"; cột Gửi lần đầu vẫn là thời điểm gửi ban đầu | BR07: NgayGui ghi một lần |
 | 5.6 | **Thẩm định** → bấm **Đạt** | Báo cáo rời danh sách | RB17 |
 | 5.7 | Menu **Lịch sử thẩm định** | Hai dòng cho CS11: vòng 1 Chưa đạt, vòng 2 Đạt | BR09, RB10 |
