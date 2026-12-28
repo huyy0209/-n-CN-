@@ -4,7 +4,7 @@
 
 ## Mô tả
 
-Ứng dụng web đưa quy trình đánh giá chỉ số chuyển đổi số lên một hệ thống: cơ quan chủ trì khai báo bộ chỉ số và mở kỳ, đơn vị nhập số liệu kèm minh chứng, chuyên viên thẩm định, hệ thống tự tính điểm và xếp hạng khi chốt kỳ. Phần mềm cài đặt theo báo cáo phân tích thiết kế của đề tài: 19 bảng (Bảng 3.6), quy tắc nghiệp vụ BR01–BR25, ràng buộc RB01–RB20.
+Ứng dụng web đưa quy trình đánh giá chỉ số chuyển đổi số lên một hệ thống: cơ quan chủ trì khai báo bộ chỉ số và mở kỳ, đơn vị nhập số liệu kèm minh chứng, chuyên viên thẩm định, hệ thống tự tính điểm và xếp hạng khi chốt kỳ. Phần mềm cài đặt theo báo cáo phân tích thiết kế của đề tài: 19 bảng (Bảng 3.6; ở bản báo cáo rút gọn 50 trang là Bảng 3.5), quy tắc nghiệp vụ BR01–BR25, ràng buộc RB01–RB20.
 
 Bản này đã gồm **đợt 1 (luồng chính)** và **đợt 2** (nhập tài khoản bằng Excel, so sánh các kỳ, dashboard và xuất báo cáo): đủ 21 Use Case của báo cáo.
 
@@ -19,7 +19,7 @@ Bản này đã gồm **đợt 1 (luồng chính)** và **đợt 2** (nhập tà
 
 ## Các bước chạy
 
-Cần Node.js 20 trở lên và SQL Server (bản Express hoặc Developer).
+Cần Node.js 22.x và SQL Server (bản Express hoặc Developer).
 
 **Chạy nhanh trên Windows:** mở `start.bat` ở thư mục dự án. Lần đầu chạy, tệp sẽ cài các thư viện còn thiếu, tạo `.env` dùng SQLite và nạp dữ liệu mẫu nếu chưa có CSDL, sau đó mở API, giao diện và trình duyệt. Cần Node.js 22.x; nếu máy chưa có Node 22, `start.bat` tự tải bản portable vào `%LOCALAPPDATA%\IS028` (một lần, cần mạng, không cần quyền admin). Muốn nạp lại dữ liệu mẫu từ đầu, mở `reset-data.bat` (xóa toàn bộ dữ liệu hiện có). Để dừng ứng dụng, mở `stop.bat` (đóng cả API lẫn giao diện), hoặc tự đóng hai cửa sổ API và Giao diện.
 
@@ -59,9 +59,19 @@ Muốn chạy một cổng duy nhất: `npm run build` trong `client`, sau đó 
 
 | Lệnh (trong `server`) | Tác dụng |
 |---|---|
-| `npm test` | Chạy 92 test: logic tính điểm, luồng nghiệp vụ và bộ kiểm thử đa agent (9 test `todo` ghi lỗi đã biết, xem `test-reports/TONG-HOP.md`) |
+| `npm test` | Chạy 92 test: logic tính điểm, luồng nghiệp vụ và bộ kiểm thử đa agent (xem mục [Kết quả kiểm thử](#kết-quả-kiểm-thử)) |
 | `npm run db:reset` | Xóa hết bảng, tạo lại và nạp dữ liệu mẫu |
 | `npm run db:sql` | Xuất script T-SQL tạo bảng ra `database/is028_sqlserver.sql` |
+| `node src/seed-mo-rong.js` | Nạp thêm dữ liệu mẫu mở rộng (xem mục [Dữ liệu mẫu](#dữ-liệu-mẫu)) |
+| `node src/xuat-du-lieu-sql.js` | Xuất dữ liệu của CSDL đang dùng thành script T-SQL `database/is028_du_lieu_mau.sql` |
+
+### Kết quả kiểm thử
+
+Chạy ngày 28/12/2026 với Node.js 22, SQLite tạm: **92 test, 82 đạt, 1 lỗi, 9 `todo`**.
+
+- Test lỗi: gửi `MaDV` sai kiểu khi quản lý tài khoản, máy chủ trả 500 thay vì 422. Vì test này, `npm test` kết thúc với mã lỗi.
+- 9 test `todo` ghi các lỗi đã biết, chưa sửa (BUG-01 đến BUG-07), xem `test-reports/TONG-HOP.md`.
+- Mười test này thuộc phần danh mục và tài khoản. Các test tính điểm, nộp, thẩm định và chốt kỳ đều đạt.
 
 ## Tài khoản mẫu
 
@@ -90,7 +100,16 @@ Muốn chạy một cổng duy nhất: `npm run build` trong `client`, sau đó 
 - **Kỳ quý 3 năm 2026** — đang mở, đã qua hạn nộp: dùng thử thẩm định và chốt kỳ.
 - **Kỳ quý 4 năm 2026** — đang mở, còn hạn: dùng thử nhập số liệu, đính kèm, gửi, gia hạn.
 
-Gợi ý trình diễn: `dm_xb` nhập và gửi một chỉ số ở kỳ quý 4 → `td_skhcn` kết luận Chưa đạt kèm nhận xét → `dm_xb` xem thông báo, bổ sung, gửi lại → `td_skhcn` kết luận Đạt → `chutri` chốt kỳ quý 3 và xem xếp hạng.
+### Dữ liệu mở rộng (không bắt buộc)
+
+Thêm 106 đơn vị giả lập cùng tài khoản đầu mối, và **Kỳ quý 1 năm 2026** đã chốt với đủ 112 đơn vị. Phần cơ bản có 1.053 hàng, sau khi nạp có 4.536 hàng (Phụ lục C của báo cáo).
+
+- Trên Windows: chạy `start.bat` một lần để tạo CSDL, rồi mở `nap-du-lieu-lon.bat`. Tệp này chỉ thêm dữ liệu và không nạp lần hai.
+- Trên SQL Server, dùng SSMS: tạo CSDL `IS028`, chạy `database/is028_sqlserver.sql` (tạo bảng), rồi chạy `database/is028_du_lieu_mau.sql` (đã gồm cả phần cơ bản và phần mở rộng).
+
+### Gợi ý trình diễn
+
+`dm_xb` nhập và gửi một chỉ số ở kỳ quý 4 → `td_skhcn` kết luận Chưa đạt kèm nhận xét → `dm_xb` xem thông báo, bổ sung, gửi lại → `td_skhcn` kết luận Đạt → `chutri` chốt kỳ quý 3 và xem xếp hạng.
 
 ## Hướng dẫn thao tác và demo
 
@@ -107,6 +126,8 @@ server/
   src/
     schema.js          19 bảng, ràng buộc mức CSDL, nâng cấp CSDL bản cũ
     seed.js            dữ liệu mẫu (tạo qua chính các hàm dịch vụ)
+    seed-mo-rong.js    dữ liệu mẫu mở rộng: 106 đơn vị, kỳ quý 1 năm 2026
+    xuat-du-lieu-sql.js  xuất dữ liệu thành script T-SQL
     lib/scoring.js     công thức tính điểm, xếp hạng, mức độ (hàm thuần)
     lib/dates.js       xử lý hạn đến 23:59:59 giờ Việt Nam
     services/          nghiệp vụ: bochiso.js, ky.js, baocao.js, tonghop.js, nhapexcel.js
@@ -116,7 +137,8 @@ server/
 client/
   src/pages/           màn hình theo vai trò
 database/
-  is028_sqlserver.sql  script T-SQL tạo bảng (sinh tự động)
+  is028_sqlserver.sql    script T-SQL tạo bảng (sinh tự động)
+  is028_du_lieu_mau.sql  script T-SQL nạp dữ liệu mẫu đầy đủ (sinh tự động)
 docs/
   DOI_CHIEU_RANG_BUOC.md  RB01–RB20 ↔ code ↔ test
 ```
@@ -159,6 +181,11 @@ docs/
 - Luồng nghiệp vụ đã được test tự động và chạy thử giao diện trên SQLite. Phần chạy với SQL Server chưa được chạy thử trong môi trường phát triển của đợt này; nếu gặp lỗi khi `db:migrate` hoặc `db:seed`, hãy gửi lại thông báo lỗi.
 - Tài khoản mẫu dùng mật khẩu yếu, chỉ để trình diễn. Đổi `JWT_SECRET` và mật khẩu trước khi dùng thật.
 - Tệp minh chứng lưu ở `server/uploads/`, giới hạn 10 MB mỗi tệp (đổi bằng `MAX_FILE_MB`).
+
+## Thay đổi gần đây
+
+- **28/12/2026:** sửa lỗi tải minh chứng khi chưa bấm Lưu nháp. Trước đây tệp đã lưu nhưng không hiện trong bảng Minh chứng cho đến khi mở lại; nay hiện ngay (`client/src/pages/BaoCao.jsx`).
+- **28/12/2026:** thêm dữ liệu mẫu mở rộng và script nạp dữ liệu cho SQL Server.
 
 ## Chưa làm
 
