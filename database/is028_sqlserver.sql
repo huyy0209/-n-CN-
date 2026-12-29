@@ -1,5 +1,7 @@
 -- Script tạo 19 bảng cho SQL Server - sinh tự động từ server/src/schema.js, không sửa tay.
 -- Dùng để đưa vào báo cáo hoặc chạy tay trong SSMS thay cho "npm run db:migrate".
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- BOCHISO
 CREATE TABLE [BOCHISO] ([MaBo] int identity(1,1) not null primary key, [TenBo] nvarchar(200) not null, [CanCuPhapLy] nvarchar(500), [NgayBanHanh] date, [TrangThaiBo] nvarchar(20) not null CONSTRAINT [bochiso_trangthaibo_default] DEFAULT 'NHAP', check (TrangThaiBo IN ('NHAP', 'BAN_HANH', 'HET_HIEU_LUC')));

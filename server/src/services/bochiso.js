@@ -65,6 +65,9 @@ function kiemTraBanHanh(bo) {
   const md = [...bo.MucDo].sort((a, b) => Number(a.DiemTu) - Number(b.DiemTu));
   if (md.length === 0) loi.push('Bộ chưa khai báo ngưỡng mức độ.');
   else {
+    for (const m of md) {
+      if (!(Number(m.DiemTu) < Number(m.DiemDen))) loi.push(`Ngưỡng mức độ "${m.TenMucDo}" phải có điểm từ nhỏ hơn điểm đến. (RB06)`);
+    }
     if (Number(md[0].DiemTu) !== 0 || Number(md[md.length - 1].DiemDen) !== 100) loi.push('Ngưỡng mức độ phải phủ từ 0 đến 100. (RB09)');
     for (let i = 0; i < md.length - 1; i++) {
       if (Number(md[i].DiemDen) !== Number(md[i + 1].DiemTu)) loi.push(`Ngưỡng mức độ "${md[i].TenMucDo}" và "${md[i + 1].TenMucDo}" phải nối liền nhau (điểm đến = điểm từ của mức kế). (RB09)`);
@@ -88,7 +91,8 @@ async function banHanh(db, maBo, nguoi, now = new Date()) {
 async function saoChep(db, maBo, tenMoi) {
   return db.transaction(async (trx) => {
     const nguon = await layBo(trx, maBo);
-    const maBoMoi = await them(trx, 'BOCHISO', { TenBo: tenMoi || `${nguon.TenBo} (bản sao)`, CanCuPhapLy: nguon.CanCuPhapLy, TrangThaiBo: 'NHAP' }, 'MaBo');
+    const ten = typeof tenMoi === 'string' ? tenMoi.trim() : '';
+    const maBoMoi = await them(trx, 'BOCHISO', { TenBo: ten || `${nguon.TenBo} (bản sao)`, CanCuPhapLy: nguon.CanCuPhapLy, TrangThaiBo: 'NHAP' }, 'MaBo');
     for (const n of nguon.Nhom) {
       const maNhom = await them(trx, 'NHOMCHISO', { TenNhom: n.TenNhom, TrongSo: n.TrongSo, MaBo: maBoMoi }, 'MaNhom');
       for (const c of n.ChiSo) await themChiSo(trx, maNhom, c);

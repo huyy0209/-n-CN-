@@ -52,24 +52,35 @@ r.get('/nguoidung', quanTri, bat(async (req, res) => {
     .select('n.MaND', 'n.HoTen', 'n.TenDangNhap', 'n.Email', 'n.SDT', 'n.TrangThaiTK', 'n.MaVaiTro', 'v.TenVaiTro', 'n.MaDV', 'd.TenDV').orderBy('n.MaND'));
 }));
 
+// Chuẩn hóa khóa số nguyên dương: null/rỗng -> null, kiểu sai/số không hợp lệ -> NaN
+function soNguyenDuong(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'boolean' || typeof v === 'object') return NaN;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
+
 // Kiểm tra vai trò, đơn vị hợp lệ; đầu mối và chuyên viên thẩm định bắt buộc gắn đơn vị (RB14, RB15)
 async function kiemTraTaiKhoan(d) {
-  if (!d.HoTen || !String(d.HoTen).trim()) throw new Loi(422, 'Thiếu họ tên.');
-  if (!(await db('VAITRO').where({ MaVaiTro: d.MaVaiTro }).first())) throw new Loi(422, 'Vai trò không hợp lệ.');
-  if (d.MaDV && !(await db('DONVI').where({ MaDV: d.MaDV }).first())) throw new Loi(422, 'Đơn vị không tồn tại.');
-  if (['DAU_MOI', 'THAM_DINH'].includes(d.MaVaiTro) && !d.MaDV) throw new Loi(422, 'Cán bộ đầu mối và chuyên viên thẩm định phải thuộc một đơn vị.');
+  if (typeof d.HoTen !== 'string' || !d.HoTen.trim()) throw new Loi(422, 'Thiếu họ tên.');
+  if (typeof d.MaVaiTro !== 'string' || !d.MaVaiTro.trim() || !(await db('VAITRO').where({ MaVaiTro: d.MaVaiTro }).first())) throw new Loi(422, 'Vai trò không hợp lệ.');
+  const maDV = soNguyenDuong(d.MaDV);
+  if (Number.isNaN(maDV)) throw new Loi(422, 'Mã đơn vị không hợp lệ.');
+  if (maDV !== null && !(await db('DONVI').where({ MaDV: maDV }).first())) throw new Loi(422, 'Đơn vị không tồn tại.');
+  if (['DAU_MOI', 'THAM_DINH'].includes(d.MaVaiTro) && !maDV) throw new Loi(422, 'Cán bộ đầu mối và chuyên viên thẩm định phải thuộc một đơn vị.');
+  return maDV;
 }
 
 r.post('/nguoidung', quanTri, bat(async (req, res) => {
   const d = req.body || {};
-  await kiemTraTaiKhoan(d);
+  const maDV = await kiemTraTaiKhoan(d);
   const ten = String(d.TenDangNhap || '').trim();
   if (!/^[a-zA-Z0-9_.]{3,50}$/.test(ten)) throw new Loi(422, 'Tên đăng nhập gồm 3-50 ký tự chữ, số, dấu gạch dưới hoặc dấu chấm.');
   if (String(d.MatKhau || '').length < 6) throw new Loi(422, 'Mật khẩu cần ít nhất 6 ký tự.');
   if (await db('NGUOIDUNG').where({ TenDangNhap: ten }).first()) throw new Loi(409, 'Tên đăng nhập đã tồn tại.');
   const MaND = await them(db, 'NGUOIDUNG', {
-    HoTen: String(d.HoTen).trim(), TenDangNhap: ten, MatKhau: bcrypt.hashSync(String(d.MatKhau), 10), Email: d.Email || null, SDT: d.SDT || null,
-    TrangThaiTK: 'HOAT_DONG', MaVaiTro: d.MaVaiTro, MaDV: d.MaDV || null,
+    HoTen: d.HoTen.trim(), TenDangNhap: ten, MatKhau: bcrypt.hashSync(String(d.MatKhau), 10), Email: d.Email || null, SDT: d.SDT || null,
+    TrangThaiTK: 'HOAT_DONG', MaVaiTro: d.MaVaiTro, MaDV: maDV,
   }, 'MaND');
   await ghiNhatKy(db, req.nguoi.MaND, 'TAO_TAI_KHOAN', `Tài khoản ${ten} (${d.MaVaiTro})`);
   res.status(201).json({ MaND });
@@ -81,10 +92,10 @@ r.put('/nguoidung/:id', quanTri, bat(async (req, res) => {
   const cu = await db('NGUOIDUNG').where({ MaND: id }).first();
   if (!cu) throw new Loi(404, 'Không tìm thấy tài khoản.');
   const d = { HoTen: cu.HoTen, MaVaiTro: cu.MaVaiTro, MaDV: cu.MaDV, ...req.body };
-  await kiemTraTaiKhoan(d);
+  const maDV = await kiemTraTaiKhoan(d);
   const tt = d.TrangThaiTK === 'KHOA' ? 'KHOA' : 'HOAT_DONG';
   if (id === req.nguoi.MaND && (tt === 'KHOA' || d.MaVaiTro !== 'QUAN_TRI')) throw new Loi(422, 'Không tự khóa hoặc tự bỏ quyền quản trị của chính mình.');
-  const capNhat = { HoTen: String(d.HoTen).trim(), Email: d.Email ?? cu.Email, SDT: d.SDT ?? cu.SDT, MaVaiTro: d.MaVaiTro, MaDV: d.MaDV || null, TrangThaiTK: tt };
+  const capNhat = { HoTen: d.HoTen.trim(), Email: d.Email ?? cu.Email, SDT: d.SDT ?? cu.SDT, MaVaiTro: d.MaVaiTro, MaDV: maDV, TrangThaiTK: tt };
   if (d.MatKhau) {
     if (String(d.MatKhau).length < 6) throw new Loi(422, 'Mật khẩu cần ít nhất 6 ký tự.');
     capNhat.MatKhau = bcrypt.hashSync(String(d.MatKhau), 10);

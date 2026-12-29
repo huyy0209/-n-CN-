@@ -405,11 +405,12 @@ test('không rò rỉ hash mật khẩu trong response', async () => {
 
 test('lỗi 500 trả thông báo chung, không lộ stack trace / tên bảng / node_modules', async () => {
   const errCu = console.error;
+  const compareCu = bcrypt.compareSync;
   console.error = () => {}; // app tự log lỗi 500; ẩn cho output test gọn
+  bcrypt.compareSync = () => { throw new TypeError('SqliteError ở C:\\node_modules\\x.js'); };
   try {
-    const r = await goi('POST', '/api/nguoidung', {
-      token: tok.admin,
-      body: { HoTen: 'Lỗi Máy Chủ', TenDangNhap: 'u_loi_500', MatKhau: '123456', MaVaiTro: 'LANH_DAO', MaDV: { khong: 'hop_le' } },
+    const r = await goi('POST', '/api/auth/login', {
+      body: { TenDangNhap: 'admin', MatKhau: '123456' },
     });
     assert.equal(r.status, 500, `kỳ vọng 500 để kiểm tra bộ xử lý lỗi, nhận ${r.status}: ${r.text}`);
     assert.equal(r.data.message, 'Lỗi máy chủ. Hãy thử lại.');
@@ -418,6 +419,7 @@ test('lỗi 500 trả thông báo chung, không lộ stack trace / tên bảng /
     assert.ok(!/\bat\s+[\w.]+\s+\(.*\.js:\d+/.test(r.text), 'không được lộ stack frame');
     assert.ok(!/TypeError|SqliteError|SyntaxError/.test(r.text), 'không được lộ loại lỗi nội bộ');
   } finally {
+    bcrypt.compareSync = compareCu;
     console.error = errCu;
   }
 });

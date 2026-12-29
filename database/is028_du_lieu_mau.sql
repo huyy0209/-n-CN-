@@ -2,6 +2,9 @@
 -- Cách dùng trong SSMS: tạo CSDL IS028, chạy is028_sqlserver.sql (tạo 19 bảng) rồi chạy tệp này.
 -- Mọi số liệu là giả lập. Mật khẩu tài khoản mẫu: 123456 (lưu dạng băm bcrypt).
 
+SET QUOTED_IDENTIFIER ON;
+GO
+
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;

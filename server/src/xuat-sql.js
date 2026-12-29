@@ -5,7 +5,13 @@ const path = require('path');
 const knex = require('knex')({ client: 'mssql' });
 const { DINH_NGHIA } = require('./schema');
 
-const dong = ['-- Script tạo 19 bảng cho SQL Server - sinh tự động từ server/src/schema.js, không sửa tay.', '-- Dùng để đưa vào báo cáo hoặc chạy tay trong SSMS thay cho "npm run db:migrate".', ''];
+const dong = [
+  '-- Script tạo 19 bảng cho SQL Server - sinh tự động từ server/src/schema.js, không sửa tay.',
+  '-- Dùng để đưa vào báo cáo hoặc chạy tay trong SSMS thay cho "npm run db:migrate".',
+  'SET QUOTED_IDENTIFIER ON;',
+  'GO',
+  '',
+];
 for (const [ten, ham] of DINH_NGHIA) {
   dong.push(`-- ${ten}`);
   for (const cau of knex.schema.createTable(ten, ham).toSQL()) dong.push(`${cau.sql};`);

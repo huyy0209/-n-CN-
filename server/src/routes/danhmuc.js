@@ -11,8 +11,49 @@ r.use(dangNhap);
 const chuTri = vaiTro('CHU_TRI');
 const so = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
+// Chuẩn hóa khóa số nguyên dương: null/rỗng -> null, kiểu sai/số không hợp lệ -> NaN
+function soNguyenDuong(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'boolean' || typeof v === 'object') return NaN;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
+
+// Kiểm tra trùng tên không phân biệt hoa/thường tiếng Việt (hỗ trợ cả SQLite lẫn SQL Server)
+async function kiemTraTrungTen(bang, cotTen, cotId, ten, boQuaId = null) {
+  const chuan = ten.trim().toLowerCase();
+  const ds = await db(bang).select(cotId, cotTen);
+  return ds.some((x) => x[cotId] !== boQuaId && String(x[cotTen] || '').trim().toLowerCase() === chuan);
+}
+
 // --- Loại đơn vị, đơn vị ---
 r.get('/loaidonvi', bat(async (req, res) => res.json(await db('LOAIDONVI').orderBy('MaLoaiDV'))));
+
+r.post('/loaidonvi', chuTri, bat(async (req, res) => {
+  const ten = String((req.body || {}).TenLoaiDV || '').trim();
+  if (!ten) throw new Loi(422, 'Thiếu tên loại đơn vị.');
+  if (await kiemTraTrungTen('LOAIDONVI', 'TenLoaiDV', 'MaLoaiDV', ten)) throw new Loi(409, 'Tên loại đơn vị đã tồn tại.');
+  res.status(201).json({ MaLoaiDV: await them(db, 'LOAIDONVI', { TenLoaiDV: ten }, 'MaLoaiDV') });
+}));
+
+r.put('/loaidonvi/:id', chuTri, bat(async (req, res) => {
+  const id = soNguyenDuong(req.params.id);
+  if (!id || !(await db('LOAIDONVI').where({ MaLoaiDV: id }).first())) throw new Loi(404, 'Không tìm thấy loại đơn vị.');
+  const ten = String((req.body || {}).TenLoaiDV || '').trim();
+  if (!ten) throw new Loi(422, 'Thiếu tên loại đơn vị.');
+  if (await kiemTraTrungTen('LOAIDONVI', 'TenLoaiDV', 'MaLoaiDV', ten, id)) throw new Loi(409, 'Tên loại đơn vị đã tồn tại.');
+  await db('LOAIDONVI').where({ MaLoaiDV: id }).update({ TenLoaiDV: ten });
+  res.json({ ok: true });
+}));
+
+r.delete('/loaidonvi/:id', chuTri, bat(async (req, res) => {
+  const id = soNguyenDuong(req.params.id);
+  if (!id || !(await db('LOAIDONVI').where({ MaLoaiDV: id }).first())) throw new Loi(404, 'Không tìm thấy loại đơn vị.');
+  if (await db('DONVI').where({ MaLoaiDV: id }).first()) throw new Loi(409, 'Loại đơn vị đã được dùng, không xóa được. (BR24)');
+  if (await db('CHISO_LOAIDONVI').where({ MaLoaiDV: id }).first()) throw new Loi(409, 'Loại đơn vị đã được dùng, không xóa được. (BR24)');
+  await db('LOAIDONVI').where({ MaLoaiDV: id }).del();
+  res.json({ ok: true });
+}));
 
 r.get('/donvi', bat(async (req, res) => {
   res.json(await db('DONVI as d').join('LOAIDONVI as l', 'l.MaLoaiDV', 'd.MaLoaiDV').select('d.*', 'l.TenLoaiDV').orderBy(['d.MaLoaiDV', 'd.TenDV']));
@@ -20,17 +61,23 @@ r.get('/donvi', bat(async (req, res) => {
 
 async function dongDonVi(b) {
   if (!b.TenDV || !String(b.TenDV).trim()) throw new Loi(422, 'Thiếu tên đơn vị.');
-  if (!(await db('LOAIDONVI').where({ MaLoaiDV: b.MaLoaiDV }).first())) throw new Loi(422, 'Loại đơn vị không hợp lệ.');
-  return { TenDV: String(b.TenDV).trim(), Email: b.Email || null, MaLoaiDV: b.MaLoaiDV };
+  const maLoai = soNguyenDuong(b.MaLoaiDV);
+  if (!maLoai || !(await db('LOAIDONVI').where({ MaLoaiDV: maLoai }).first())) throw new Loi(422, 'Loại đơn vị không hợp lệ.');
+  return { TenDV: String(b.TenDV).trim(), Email: b.Email || null, MaLoaiDV: maLoai };
 }
 
-r.post('/donvi', chuTri, bat(async (req, res) => res.status(201).json({ MaDV: await them(db, 'DONVI', await dongDonVi(req.body || {}), 'MaDV') })));
+r.post('/donvi', chuTri, bat(async (req, res) => {
+  const dong = await dongDonVi(req.body || {});
+  if (await kiemTraTrungTen('DONVI', 'TenDV', 'MaDV', dong.TenDV)) throw new Loi(409, 'Tên đơn vị đã tồn tại.');
+  res.status(201).json({ MaDV: await them(db, 'DONVI', dong, 'MaDV') });
+}));
 
 r.put('/donvi/:id', chuTri, bat(async (req, res) => {
-  const id = Number(req.params.id);
+  const id = soNguyenDuong(req.params.id);
   const dong = await dongDonVi(req.body || {});
-  const cu = await db('DONVI').where({ MaDV: id }).first();
+  const cu = id ? await db('DONVI').where({ MaDV: id }).first() : null;
   if (!cu) throw new Loi(404, 'Không tìm thấy đơn vị.');
+  if (await kiemTraTrungTen('DONVI', 'TenDV', 'MaDV', dong.TenDV, id)) throw new Loi(409, 'Tên đơn vị đã tồn tại.');
   // Đổi loại đơn vị làm đổi tập chỉ số áp dụng nên chặn khi đơn vị đã được giao vào kỳ
   if (cu.MaLoaiDV !== dong.MaLoaiDV && (await db('HOSODANHGIA').where({ MaDV: id }).first())) throw new Loi(409, 'Đơn vị đã được giao vào kỳ, không đổi được loại đơn vị.');
   await db('DONVI').where({ MaDV: id }).update(dong);
@@ -39,7 +86,8 @@ r.put('/donvi/:id', chuTri, bat(async (req, res) => {
 
 // Danh mục đã dùng thì không xóa (BR24)
 r.delete('/donvi/:id', chuTri, bat(async (req, res) => {
-  const id = Number(req.params.id);
+  const id = soNguyenDuong(req.params.id);
+  if (!id || !(await db('DONVI').where({ MaDV: id }).first())) throw new Loi(404, 'Không tìm thấy đơn vị.');
   if (await db('HOSODANHGIA').where({ MaDV: id }).first()) throw new Loi(409, 'Đơn vị đã được giao vào kỳ, không xóa được. (BR24)');
   if (await db('NGUOIDUNG').where({ MaDV: id }).first()) throw new Loi(409, 'Đơn vị đang có tài khoản, không xóa được.');
   await db('DONVI').where({ MaDV: id }).del();
@@ -52,18 +100,23 @@ r.get('/loaiminhchung', bat(async (req, res) => res.json(await db('LOAIMINHCHUNG
 r.post('/loaiminhchung', chuTri, bat(async (req, res) => {
   const ten = String((req.body || {}).TenLoaiMC || '').trim();
   if (!ten) throw new Loi(422, 'Thiếu tên loại minh chứng.');
+  if (await kiemTraTrungTen('LOAIMINHCHUNG', 'TenLoaiMC', 'MaLoaiMC', ten)) throw new Loi(409, 'Tên loại minh chứng đã tồn tại.');
   res.status(201).json({ MaLoaiMC: await them(db, 'LOAIMINHCHUNG', { TenLoaiMC: ten }, 'MaLoaiMC') });
 }));
 
 r.put('/loaiminhchung/:id', chuTri, bat(async (req, res) => {
+  const id = soNguyenDuong(req.params.id);
+  if (!id || !(await db('LOAIMINHCHUNG').where({ MaLoaiMC: id }).first())) throw new Loi(404, 'Không tìm thấy loại minh chứng.');
   const ten = String((req.body || {}).TenLoaiMC || '').trim();
   if (!ten) throw new Loi(422, 'Thiếu tên loại minh chứng.');
-  await db('LOAIMINHCHUNG').where({ MaLoaiMC: Number(req.params.id) }).update({ TenLoaiMC: ten });
+  if (await kiemTraTrungTen('LOAIMINHCHUNG', 'TenLoaiMC', 'MaLoaiMC', ten, id)) throw new Loi(409, 'Tên loại minh chứng đã tồn tại.');
+  await db('LOAIMINHCHUNG').where({ MaLoaiMC: id }).update({ TenLoaiMC: ten });
   res.json({ ok: true });
 }));
 
 r.delete('/loaiminhchung/:id', chuTri, bat(async (req, res) => {
-  const id = Number(req.params.id);
+  const id = soNguyenDuong(req.params.id);
+  if (!id || !(await db('LOAIMINHCHUNG').where({ MaLoaiMC: id }).first())) throw new Loi(404, 'Không tìm thấy loại minh chứng.');
   if (await db('MINHCHUNG').where({ MaLoaiMC: id }).first()) throw new Loi(409, 'Loại minh chứng đã được dùng, không xóa được. (BR24)');
   await db('LOAIMINHCHUNG').where({ MaLoaiMC: id }).del();
   res.json({ ok: true });
@@ -167,20 +220,40 @@ function kiemTraChiSo(b) {
   for (const x of c.BacDiem) {
     if (x.TuGiaTri === null || x.Diem === null || (x.DenGiaTri !== null && x.TuGiaTri > x.DenGiaTri)) throw new Loi(422, 'Bậc điểm không hợp lệ (cần từ giá trị ≤ đến giá trị, có điểm). (RB06)');
   }
-  c.LoaiDonVi = (Array.isArray(b.LoaiDonVi) ? b.LoaiDonVi : []).map(Number);
+  const loaiTho = Array.isArray(b.LoaiDonVi) ? b.LoaiDonVi : [];
+  const loaiChuan = loaiTho.map((x) => {
+    const n = soNguyenDuong(x);
+    if (!n) throw new Loi(422, 'Loại đơn vị áp dụng không hợp lệ.');
+    return n;
+  });
+  c.LoaiDonVi = [...new Set(loaiChuan)];
   return c;
+}
+
+async function kiemTraLoaiDonViTonTai(trx, ds) {
+  if (!ds.length) return;
+  const tonTai = await trx('LOAIDONVI').whereIn('MaLoaiDV', ds).select('MaLoaiDV');
+  if (tonTai.length !== ds.length) throw new Loi(422, 'Loại đơn vị áp dụng không tồn tại.');
 }
 
 r.post('/nhom/:id/chiso', chuTri, bat(async (req, res) => {
   const maNhom = Number(req.params.id);
   const c = kiemTraChiSo(req.body || {});
-  const MaChiSo = await db.transaction(async (trx) => { await boCuaNhom(trx, maNhom); return bochiso.themChiSo(trx, maNhom, c); });
+  const MaChiSo = await db.transaction(async (trx) => {
+    await boCuaNhom(trx, maNhom);
+    await kiemTraLoaiDonViTonTai(trx, c.LoaiDonVi);
+    return bochiso.themChiSo(trx, maNhom, c);
+  });
   res.status(201).json({ MaChiSo });
 }));
 r.put('/chiso/:id', chuTri, bat(async (req, res) => {
   const id = Number(req.params.id);
   const c = kiemTraChiSo(req.body || {});
-  await db.transaction(async (trx) => { await boCuaChiSo(trx, id); await bochiso.suaChiSo(trx, id, c); });
+  await db.transaction(async (trx) => {
+    await boCuaChiSo(trx, id);
+    await kiemTraLoaiDonViTonTai(trx, c.LoaiDonVi);
+    await bochiso.suaChiSo(trx, id, c);
+  });
   res.json({ ok: true });
 }));
 r.delete('/chiso/:id', chuTri, bat(async (req, res) => {
@@ -194,7 +267,7 @@ r.put('/bochiso/:id/mucdo', chuTri, bat(async (req, res) => {
   const id = Number(req.params.id);
   const ds = (Array.isArray((req.body || {}).MucDo) ? req.body.MucDo : []).map((m) => ({ TenMucDo: String(m.TenMucDo || '').trim(), DiemTu: so(m.DiemTu), DiemDen: so(m.DiemDen) }));
   for (const m of ds) {
-    if (!m.TenMucDo || m.DiemTu === null || m.DiemDen === null || !(m.DiemTu >= 0 && m.DiemTu <= m.DiemDen && m.DiemDen <= 100)) throw new Loi(422, 'Ngưỡng mức độ không hợp lệ: cần tên và 0 ≤ điểm từ ≤ điểm đến ≤ 100. (RB06)');
+    if (!m.TenMucDo || m.DiemTu === null || m.DiemDen === null || !(m.DiemTu >= 0 && m.DiemTu < m.DiemDen && m.DiemDen <= 100)) throw new Loi(422, 'Ngưỡng mức độ không hợp lệ: cần tên và 0 ≤ điểm từ < điểm đến ≤ 100. (RB06)');
   }
   await db.transaction(async (trx) => {
     await bochiso.yeuCauNhap(trx, id);

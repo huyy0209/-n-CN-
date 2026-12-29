@@ -82,9 +82,16 @@ test('LDV: danh sách loại đơn vị có 2 loại seed', async () => {
   assert.deepEqual(r.data.map((x) => x.MaLoaiDV).sort(), [SO, XA].sort());
 });
 
-test('LDV: thêm/sửa/xóa loại đơn vị qua API', { todo: 'BUG-01: không có API POST/PUT/DELETE /loaidonvi (trả 404)' }, async () => {
+test('LDV: thêm/sửa/xóa loại đơn vị qua API', async () => {
   const r = await goi('POST', '/loaidonvi', { TenLoaiDV: 'Doanh nghiệp nhà nước' });
   assert.equal(r.status, 201, JSON.stringify(r.data));
+  const id = r.data.MaLoaiDV;
+  coLoi(await goi('POST', '/loaidonvi', { TenLoaiDV: 'doanh nghiệp nhà nước' }), 409);
+  assert.equal((await goi('PUT', `/loaidonvi/${id}`, { TenLoaiDV: 'Đơn vị sự nghiệp' })).status, 200);
+  assert.equal((await db('LOAIDONVI').where({ MaLoaiDV: id }).first()).TenLoaiDV, 'Đơn vị sự nghiệp');
+  assert.equal((await goi('DELETE', `/loaidonvi/${id}`)).status, 200);
+  coLoi(await goi('DELETE', `/loaidonvi/${SO}`), 409, /BR24/);
+  coLoi(await goi('DELETE', '/loaidonvi/999999'), 404);
 });
 
 // ============ Đơn vị ============
@@ -98,12 +105,12 @@ test('DV: thêm đơn vị hợp lệ; thiếu tên / tên toàn khoảng trắn
   coLoi(await goi('POST', '/donvi', { TenDV: 'X', MaLoaiDV: 9999 }), 422, /Loại đơn vị không hợp lệ/);
 });
 
-test('DV: thiếu MaLoaiDV phải trả 422, không phải 500', { todo: 'BUG-07: where({ MaLoaiDV: undefined }) -> knex "Undefined binding(s)" -> 500 "Lỗi máy chủ"' }, async () => {
+test('DV: thiếu MaLoaiDV phải trả 422, không phải 500', async () => {
   coLoi(await goi('POST', '/donvi', { TenDV: 'X' }), 422, /Loại đơn vị không hợp lệ/);
   coLoi(await goi('PUT', `/donvi/${s.dv.xb}`, { TenDV: 'X' }), 422, /Loại đơn vị không hợp lệ/);
 });
 
-test('DV: thêm đơn vị trùng tên với đơn vị đã có phải bị chặn', { todo: 'BUG-02: trùng tên đơn vị vẫn tạo thành công (201)' }, async () => {
+test('DV: thêm đơn vị trùng tên với đơn vị đã có phải bị chặn', async () => {
   const daCo = await db('DONVI').where({ MaDV: s.dv.xb }).first();
   const r = await goi('POST', '/donvi', { TenDV: daCo.TenDV, MaLoaiDV: daCo.MaLoaiDV });
   if (r.status === 201) await db('DONVI').where({ MaDV: r.data.MaDV }).del(); // dọn để không ảnh hưởng test khác
@@ -133,7 +140,7 @@ test('DV: xóa đơn vị đã giao vào kỳ (BR24) hoặc còn tài khoản b�
   assert.equal(await db('DONVI').where({ MaDV: moi.data.MaDV }).first(), undefined);
 });
 
-test('DV: xóa đơn vị không tồn tại phải trả 404', { todo: 'BUG-03: DELETE /donvi/:id với id không tồn tại vẫn trả 200 ok' }, async () => {
+test('DV: xóa đơn vị không tồn tại phải trả 404', async () => {
   coLoi(await goi('DELETE', '/donvi/999999'), 404);
 });
 
@@ -153,14 +160,14 @@ test('LMC: thêm, sửa, xóa loại chưa dùng; thiếu tên 422; xóa loại 
   coLoi(await goi('DELETE', `/loaiminhchung/${daDung.MaLoaiMC}`), 409, /BR24/);
 });
 
-test('LMC: thêm loại minh chứng trùng tên phải bị chặn', { todo: 'BUG-02: trùng tên loại minh chứng vẫn tạo thành công (201)' }, async () => {
+test('LMC: thêm loại minh chứng trùng tên phải bị chặn', async () => {
   const daCo = await db('LOAIMINHCHUNG').first();
   const r = await goi('POST', '/loaiminhchung', { TenLoaiMC: daCo.TenLoaiMC });
   if (r.status === 201) await db('LOAIMINHCHUNG').where({ MaLoaiMC: r.data.MaLoaiMC }).del();
   assert.ok([409, 422].includes(r.status), `nhận ${r.status}`);
 });
 
-test('LMC: sửa loại minh chứng không tồn tại phải trả 404', { todo: 'BUG-03: PUT /loaiminhchung/:id với id không tồn tại trả 200 ok' }, async () => {
+test('LMC: sửa loại minh chứng không tồn tại phải trả 404', async () => {
   coLoi(await goi('PUT', '/loaiminhchung/999999', { TenLoaiMC: 'X' }), 404);
 });
 
@@ -229,7 +236,7 @@ test('BCS: sao chép giữ đủ nhóm, chỉ số (mọi trường), bậc đi�
   coLoi(await goi('POST', '/bochiso/999999/saochep', {}), 404);
 });
 
-test('BCS: sao chép với tên toàn khoảng trắng phải dùng tên gợi ý hoặc bị 422', { todo: 'BUG-04: saochep lưu TenBo "   " (không trim/kiểm tra như POST /bochiso)' }, async () => {
+test('BCS: sao chép với tên toàn khoảng trắng phải dùng tên gợi ý hoặc bị 422', async () => {
   const r = await goi('POST', `/bochiso/${s.maBo}/saochep`, { TenBo: '   ' });
   if (r.status === 201) {
     const ten = (await db('BOCHISO').where({ MaBo: r.data.MaBo }).first()).TenBo;
@@ -431,7 +438,7 @@ test('CS: sửa chỉ số đổi kiểu bậc thang -> tỷ lệ xóa bậc đi
   coLoi(await goi('DELETE', '/chiso/999999'), 404);
 });
 
-test('CS: loại đơn vị áp dụng không tồn tại phải bị 422, không phải lỗi máy chủ 500', { todo: 'BUG-05: LoaiDonVi [9999] hoặc ["abc"] gây lỗi khóa ngoại/NOT NULL -> 500 "Lỗi máy chủ"' }, async () => {
+test('CS: loại đơn vị áp dụng không tồn tại phải bị 422, không phải lỗi máy chủ 500', async () => {
   const { MaNhom } = await taoBoNhap('Bộ loại sai');
   const r1 = await goi('POST', `/nhom/${MaNhom}/chiso`, chiSoTyLe({ LoaiDonVi: [9999] }));
   const r2 = await goi('POST', `/nhom/${MaNhom}/chiso`, chiSoTyLe({ LoaiDonVi: ['abc'] }));
@@ -514,7 +521,7 @@ test('MD: xếp mức độ tại biên: điểm biên thuộc mức trên, 100 
   assert.equal(ten(-0.01), null);
 });
 
-test('MD: mức độ có độ rộng 0 (điểm từ = điểm đến) phải bị chặn', { todo: 'BUG-06: chấp nhận mức [50;50] và ban hành được; mức đó không bao giờ được xếp (xacDinhMucDo dùng < DiemDen)' }, async () => {
+test('MD: mức độ có độ rộng 0 (điểm từ = điểm đến) phải bị chặn', async () => {
   const { MaBo } = await taoBoNhap('Bộ mức rỗng');
   const r1 = await goi('PUT', `/bochiso/${MaBo}/mucdo`, { MucDo: [{ TenMucDo: 'Thấp', DiemTu: 0, DiemDen: 50 }, { TenMucDo: 'Ma', DiemTu: 50, DiemDen: 50 }, { TenMucDo: 'Cao', DiemTu: 50, DiemDen: 100 }] });
   const r2 = await goi('POST', `/bochiso/${MaBo}/banhanh`);
